@@ -1,7 +1,6 @@
 "use client";
 
 import { FuelLegend, FuelMixBar } from "./FuelMixBar";
-import { PriceBadge } from "./PriceBadge";
 import { Sparkline } from "./Sparkline";
 import { fmtGw, fmtPct, fmtMw } from "@/lib/format";
 import type { IsoSnapshot } from "@/lib/normalize";
@@ -75,7 +74,6 @@ export function IsoCard({
             demand
           </div>
         </div>
-        {iso.price && <PriceBadge usd={iso.price.avgLmp} compact />}
       </div>
 
       {loads.length >= 2 && (

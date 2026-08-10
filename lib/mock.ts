@@ -1,4 +1,4 @@
-// Synthetic-but-plausible grid data, used when GRIDSTATUS_API_KEY is not set so
+// Synthetic-but-plausible grid data, used when EIA_API_KEY is not set so
 // the dashboard is fully demoable. Values move with wall-clock time (solar
 // tracks the sun; small jitter each refresh) so the "live" feel is real even
 // without the API.
@@ -9,13 +9,12 @@ import type {
   FuelSlice,
   InterchangeData,
   IsoSnapshot,
-  PriceData,
 } from "./normalize";
 import { computeTotals, GridSnapshot } from "./snapshot";
+import { EIA_REGIONS, NationalLayer, RegionFuel } from "./eia-regions";
 
 interface Baseline {
   loadMw: number;
-  basePriceUsd: number;
   // Approximate fraction of generation per fuel at a neutral moment.
   mix: Partial<Record<FuelKey, number>>;
   // Approximate net interchange (MW), + = export.
@@ -25,43 +24,36 @@ interface Baseline {
 const BASELINES: Record<IsoId, Baseline> = {
   caiso: {
     loadMw: 30000,
-    basePriceUsd: 42,
     mix: { natural_gas: 0.4, solar: 0.18, wind: 0.06, nuclear: 0.08, hydro: 0.1, storage: 0.04, other: 0.14 },
     interchangeMw: -6000,
   },
   ercot: {
     loadMw: 58000,
-    basePriceUsd: 35,
     mix: { natural_gas: 0.44, wind: 0.24, solar: 0.1, nuclear: 0.09, coal: 0.1, other: 0.03 },
     interchangeMw: 400,
   },
   pjm: {
     loadMw: 95000,
-    basePriceUsd: 38,
     mix: { natural_gas: 0.42, nuclear: 0.34, coal: 0.14, wind: 0.03, solar: 0.03, hydro: 0.02, other: 0.02 },
     interchangeMw: 3000,
   },
   miso: {
     loadMw: 78000,
-    basePriceUsd: 33,
     mix: { natural_gas: 0.32, coal: 0.28, nuclear: 0.16, wind: 0.16, solar: 0.03, other: 0.05 },
     interchangeMw: -1500,
   },
   spp: {
     loadMw: 32000,
-    basePriceUsd: 28,
     mix: { wind: 0.38, natural_gas: 0.3, coal: 0.18, nuclear: 0.07, solar: 0.04, other: 0.03 },
     interchangeMw: 2200,
   },
   nyiso: {
     loadMw: 19000,
-    basePriceUsd: 46,
     mix: { natural_gas: 0.44, nuclear: 0.22, hydro: 0.23, wind: 0.04, solar: 0.03, other: 0.04 },
     interchangeMw: -1800,
   },
   isone: {
     loadMw: 14000,
-    basePriceUsd: 48,
     mix: { natural_gas: 0.48, nuclear: 0.26, hydro: 0.08, solar: 0.07, wind: 0.06, other: 0.05 },
     interchangeMw: -1200,
   },
@@ -127,17 +119,6 @@ function buildIso(id: IsoId, at: Date, bucket: number): IsoSnapshot {
     .filter((s) => ["solar", "wind", "hydro", "nuclear", "storage"].includes(s.key))
     .reduce((a, s) => a + s.pct, 0);
 
-  // Price: base, lifted at peak load, occasional spike.
-  const spike = wobble(id + "spike", bucket) > 0.86 ? 4 + 8 * sun : 1;
-  const avg = base.basePriceUsd * (0.6 + 0.9 * (lf - 0.6)) * spike;
-  const price: PriceData = {
-    avgLmp: Math.max(-20, avg),
-    minLmp: Math.max(-40, avg * 0.7),
-    maxLmp: avg * (1.5 + spike * 0.3),
-    locations: 4,
-    time,
-  };
-
   const interchange: InterchangeData = {
     netMw: base.interchangeMw * (1 + 0.25 * wobble(id + "itc", bucket)),
     time,
@@ -151,7 +132,6 @@ function buildIso(id: IsoId, at: Date, bucket: number): IsoSnapshot {
     pos: cfg.pos,
     fuelMix: { total: totalGen, cleanPct, slices, time },
     load: { mw: load, time },
-    price,
     interchange,
     status: "live",
   };
@@ -171,8 +151,47 @@ export function buildMockSnapshot(now = new Date()): GridSnapshot {
 export interface HistoryPoint {
   time: string;
   loadMw: number;
-  avgLmp: number;
   cleanPct: number;
+}
+
+// Mock national (EIA) layer for cold start / no key.
+const REGION_CLEAN_BASE: Record<string, number> = {
+  CAL: 58, NW: 74, SW: 34, TEX: 40, CENT: 46, MIDW: 34, MIDA: 40,
+  NE: 46, NY: 55, CAR: 46, SE: 24, FLA: 20, TEN: 56,
+};
+const MOCK_FLOWS: [string, string, number][] = [
+  ["MIDW", "MIDA", 3800], ["MIDA", "NY", 1600], ["NY", "NE", 700],
+  ["CENT", "MIDW", 2100], ["TEN", "SE", 2400], ["MIDW", "TEN", 1500],
+  ["SE", "FLA", 1800], ["CAR", "SE", 900], ["SW", "CAL", 5200], ["NW", "CAL", 3600],
+];
+
+export function buildMockNational(now = new Date()): NationalLayer {
+  const bucket = Math.floor(now.getTime() / 60000);
+  const sun = solarFactor(now);
+  const regions: Record<string, RegionFuel> = {};
+  for (const code of Object.keys(EIA_REGIONS)) {
+    let cf = REGION_CLEAN_BASE[code] ?? 35;
+    cf += 10 * sun * (code === "CAL" || code === "SW" || code === "TEX" ? 1 : 0.3);
+    cf += 4 * wobble(code + "cf", bucket);
+    regions[code] = {
+      region: code,
+      carbonFreePct: Math.max(2, Math.min(98, cf)),
+      totalMw: 20000 + 60000 * (0.5 + 0.5 * Math.abs(wobble(code + "mw", bucket))),
+      time: now.toISOString(),
+    };
+  }
+  const flows = MOCK_FLOWS.map(([from, to, base]) => ({
+    from,
+    to,
+    mw: base * (1 + 0.2 * wobble(from + to, bucket)),
+  }));
+  return {
+    generatedAt: now.toISOString(),
+    source: "mock",
+    asOf: now.toISOString(),
+    regions,
+    flows,
+  };
 }
 
 // A trailing window of history for the detail panel (default 24h @ 15-min).
@@ -187,7 +206,6 @@ export function buildMockHistory(id: IsoId, hours = 24, now = new Date()): Histo
     points.push({
       time: at.toISOString(),
       loadMw: iso.load!.mw,
-      avgLmp: iso.price!.avgLmp,
       cleanPct: iso.fuelMix!.cleanPct,
     });
   }

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { hasApiKey } from "@/lib/gridstatus";
-import { buildLiveHistory } from "@/lib/live";
+import { hasEiaKey } from "@/lib/eia-api";
+import { buildEiaHistory } from "@/lib/eia-iso";
 import { buildMockHistory, HistoryPoint } from "@/lib/mock";
 import { ISO_BY_ID, IsoId } from "@/lib/iso-config";
 
@@ -19,7 +19,7 @@ export async function GET(
   }
   const id = iso as IsoId;
 
-  if (!hasApiKey()) {
+  if (!hasEiaKey()) {
     return NextResponse.json({ iso: id, points: buildMockHistory(id) });
   }
 
@@ -30,7 +30,7 @@ export async function GET(
   }
 
   try {
-    const points = await buildLiveHistory(id);
+    const points = await buildEiaHistory(id);
     const data = points.length ? points : buildMockHistory(id);
     cache.set(id, { at: now, data });
     return NextResponse.json({ iso: id, points: data });

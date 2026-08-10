@@ -11,11 +11,6 @@ export function fmtGw(mw: number): string {
   return `${(mw / 1000).toFixed(1)} GW`;
 }
 
-export function fmtUsd(v: number): string {
-  if (!Number.isFinite(v)) return "—";
-  return `$${v.toFixed(2)}`;
-}
-
 export function fmtPct(v: number, digits = 0): string {
   if (!Number.isFinite(v)) return "—";
   return `${v.toFixed(digits)}%`;
@@ -35,12 +30,4 @@ export function relativeTime(iso: string, now = Date.now()): string {
   if (min < 60) return `${min}m ago`;
   const hr = Math.floor(min / 60);
   return `${hr}h ago`;
-}
-
-// Map an LMP value to a status color role for the price badge.
-export function priceStatus(usd: number): "good" | "warning" | "serious" | "critical" {
-  if (usd < 25) return "good";
-  if (usd < 60) return "warning";
-  if (usd < 120) return "serious";
-  return "critical";
 }

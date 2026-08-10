@@ -2,9 +2,8 @@
 
 import { Sparkline } from "./Sparkline";
 import { FuelMixBar } from "./FuelMixBar";
-import { PriceBadge } from "./PriceBadge";
 import { FUEL_BY_KEY, fuelColor } from "@/lib/fuel-colors";
-import { fmtGw, fmtMw, fmtPct, fmtUsd, relativeTime } from "@/lib/format";
+import { fmtGw, fmtMw, fmtPct, relativeTime } from "@/lib/format";
 import type { IsoSnapshot } from "@/lib/normalize";
 import type { HistoryPoint } from "@/lib/mock";
 
@@ -89,7 +88,6 @@ export function DetailPanel({
           </div>
           <div className="text-[10px] uppercase tracking-wide" style={{ color: "var(--text-muted)" }}>carbon-free</div>
         </div>
-        {iso.price && <PriceBadge usd={iso.price.avgLmp} />}
         {iso.interchange && (
           <div className="text-xs tnum" style={{ color: "var(--text-secondary)" }}>
             net {iso.interchange.netMw >= 0 ? "export" : "import"} {fmtMw(Math.abs(iso.interchange.netMw))}
@@ -102,20 +100,13 @@ export function DetailPanel({
           loading 24h history…
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <MiniChart
             title="Demand"
             values={series.map((p) => p.loadMw)}
             color="var(--fuel-hydro)"
             headline={iso.load ? fmtGw(iso.load.mw) : "—"}
             tip={(i) => `${t(i)} · ${fmtMw(series[i].loadMw)}`}
-          />
-          <MiniChart
-            title="Avg LMP"
-            values={series.map((p) => p.avgLmp)}
-            color="var(--serious)"
-            headline={iso.price ? fmtUsd(iso.price.avgLmp) : "—"}
-            tip={(i) => `${t(i)} · ${fmtUsd(series[i].avgLmp)}`}
           />
           <MiniChart
             title="Carbon-free %"

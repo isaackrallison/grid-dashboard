@@ -5,7 +5,7 @@ import { Header } from "./Header";
 import { UsGridMap } from "./UsGridMap";
 import { IsoCard } from "./IsoCard";
 import { DetailPanel } from "./DetailPanel";
-import { useSnapshot, useHistory } from "@/hooks/usePolling";
+import { useSnapshot, useHistory, useNational } from "@/hooks/usePolling";
 import type { HistoryPoint } from "@/lib/mock";
 import type { GridSnapshot } from "@/lib/snapshot";
 
@@ -29,7 +29,6 @@ export function Dashboard() {
         buf.push({
           time: d.generatedAt,
           loadMw: iso.load?.mw ?? NaN,
-          avgLmp: iso.price?.avgLmp ?? NaN,
           cleanPct: iso.fuelMix?.cleanPct ?? NaN,
         });
         next[iso.id] = buf.slice(-MAX_POINTS);
@@ -43,6 +42,7 @@ export function Dashboard() {
   // The 24h history is fetched lazily — only for the ISO whose detail panel is
   // open — so the initial page load never bursts past the rate limit.
   const { data: history, isLoading: historyLoading } = useHistory(selected);
+  const { data: national } = useNational();
 
   const updatedAt = useMemo(
     () => (data ? new Date(data.generatedAt).getTime() : null),
@@ -71,6 +71,7 @@ export function Dashboard() {
           <>
             <UsGridMap
               isos={data.isos}
+              national={national}
               generatedAt={data.generatedAt}
               selectedId={selected}
               onSelect={(id) => setSelected((cur) => (cur === id ? null : id))}
@@ -98,8 +99,9 @@ export function Dashboard() {
             </section>
 
             <footer className="pt-2 pb-6 text-center text-[11px]" style={{ color: "var(--text-muted)" }}>
-              Data {data.source === "mock" ? "is synthetic demo data" : "from gridstatus.io"} · underlying data
-              updates ~every 5–10 min · flows shown are net per ISO, not tie-line measurements
+              {data.source === "mock"
+                ? "Synthetic demo data"
+                : "Live grid data from EIA Open Data (hourly): per-ISO fuel mix, demand & interchange · national fill & inter-region flows"}
             </footer>
           </>
         )}

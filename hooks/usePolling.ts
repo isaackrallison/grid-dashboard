@@ -3,6 +3,7 @@
 import useSWR from "swr";
 import type { GridSnapshot } from "@/lib/snapshot";
 import type { HistoryPoint } from "@/lib/mock";
+import type { NationalLayer } from "@/lib/eia-regions";
 
 const fetcher = (url: string) =>
   fetch(url).then((r) => {
@@ -22,6 +23,15 @@ export function useSnapshot(onData?: (d: GridSnapshot) => void) {
     keepPreviousData: true,
     dedupingInterval: 5_000,
     onSuccess: onData,
+  });
+}
+
+export function useNational() {
+  // Server-cached ~3h; poll occasionally to pick up the refreshed layer.
+  return useSWR<NationalLayer>("/api/grid/national", fetcher, {
+    refreshInterval: 5 * 60_000,
+    revalidateOnFocus: false,
+    keepPreviousData: true,
   });
 }
 

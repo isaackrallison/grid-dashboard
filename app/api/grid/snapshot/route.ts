@@ -1,16 +1,16 @@
 import { NextResponse } from "next/server";
-import { hasApiKey } from "@/lib/gridstatus";
-import { buildLiveSnapshot } from "@/lib/live";
+import { hasEiaKey } from "@/lib/eia-api";
+import { buildEiaSnapshot } from "@/lib/eia-iso";
 import { buildMockSnapshot } from "@/lib/mock";
 import type { GridSnapshot } from "@/lib/snapshot";
 
 export const dynamic = "force-dynamic";
 
-// Underlying grid data updates ~every 5 min, and the free tier is ~1M
-// rows/month + 30 requests/min. A full snapshot is ~25 paced requests (~55s),
-// so we NEVER build it inline. Instead we keep a module-level cache, serve it
-// (even slightly stale) instantly, and refresh in the background at most once
-// per TTL. Cold start returns synthetic data until the first refresh lands.
+// EIA data is hourly (demand ~1h behind, fuel mix / interchange several hours),
+// so a full snapshot is two API calls and rarely changes within the window. We
+// still keep a module-level cache, serve it (even slightly stale) instantly,
+// and refresh in the background at most once per TTL. Cold start returns
+// synthetic data until the first refresh lands.
 const TTL_MS = 10 * 60_000;
 let cache: { at: number; data: GridSnapshot } | null = null;
 let refreshing = false;
@@ -19,7 +19,7 @@ async function refreshInBackground() {
   if (refreshing) return;
   refreshing = true;
   try {
-    const data = await buildLiveSnapshot();
+    const data = await buildEiaSnapshot();
     const healthy = data.isos.filter((i) => i.status !== "unavailable").length;
     // Adopt a healthy snapshot always; adopt a poor one only if we have nothing.
     if (healthy >= 4 || !cache) cache = { at: Date.now(), data };
@@ -31,7 +31,7 @@ async function refreshInBackground() {
 }
 
 export async function GET() {
-  if (!hasApiKey()) {
+  if (!hasEiaKey()) {
     return NextResponse.json(buildMockSnapshot());
   }
 

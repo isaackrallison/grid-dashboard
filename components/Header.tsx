@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { StatTile } from "./StatTile";
 import { ThemeToggle } from "./ThemeToggle";
-import { fmtGw, fmtPct, fmtUsd, relativeTime } from "@/lib/format";
+import { fmtGw, fmtPct, relativeTime } from "@/lib/format";
 import type { GridSnapshot } from "@/lib/snapshot";
 
 export function Header({
@@ -41,7 +41,7 @@ export function Header({
               </span>
             </h1>
             <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>
-              {snapshot?.source === "mock" ? "Demo data" : "gridstatus.io"}
+              {snapshot?.source === "mock" ? "Demo data" : "EIA Open Data"}
               {updatedAt ? ` · updated ${relativeTime(new Date(updatedAt).toISOString())}` : " · connecting…"}
             </p>
           </div>
@@ -70,12 +70,6 @@ export function Header({
             label="Total Demand"
             value={totals ? fmtGw(totals.loadMw) : "—"}
             sub="system load"
-          />
-          <StatTile
-            label="Peak Price"
-            value={totals?.peakPriceValue != null ? fmtUsd(totals.peakPriceValue) : "—"}
-            accent="var(--serious)"
-            sub={totals?.peakPriceIso ? `${totals.peakPriceIso} · $/MWh` : "$/MWh"}
           />
         </div>
       </div>
